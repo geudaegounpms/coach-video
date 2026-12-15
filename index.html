@@ -62,6 +62,10 @@ th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
 .empty{color:var(--sub);text-align:center;padding:40px 10px}
 .login{max-width:400px;margin:8vh auto;padding:0 16px}
 .login h1{font-size:34px;line-height:1.1;margin:0 0 8px}
+fieldset{border:0;padding:0;margin:0}legend{font-size:14px;font-weight:600;margin-bottom:6px}
+label.pick{display:flex;align-items:center;gap:8px;margin:0;font-size:16px;font-weight:600;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+label.pick input{width:auto;accent-color:var(--ink)}
+.warnbox{border:2px solid var(--key)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:90vw;z-index:20}
 .toast.err{background:var(--warn);color:#fff}
 details summary{cursor:pointer;color:var(--sub);font-size:14px;margin-top:8px}
@@ -185,31 +189,40 @@ function render() {
   keepDrafts(draw);
 }
 
+const ROLE = {admin: '관리자', director: '원장님', student: '수강생'};
+// 이름 뒤 '님' (이미 '님'으로 끝나면 붙이지 않음)
+const nim = n => /님$/.test(n) ? n : n + '님';
+const isDir = () => S.me.role === 'director';
+const isStaff = () => S.me.role !== 'student';
+
 function draw() {
-  const dir = S.me.role === 'director';
-  const tabs = dir
-    ? [['todo', '영상', S.videos.filter(v => videoStatus(v).todo).length], ['adopted', '채택 모음'], ['pay', '정산'], ['people', '수강생']]
-    : [['todo', '내 작업', S.videos.filter(v => ['assigned','revising'].includes(v.assignments[0]?.state)).length], ['adopted', '채택된 영상'], ['me', '내 정보']];
-  if (!tabs.some(t => t[0] === tab)) tab = 'todo';
+  const role = S.me.role;
+  const todoN = S.videos.filter(v => videoStatus(v).todo).length;
+  const tabs = {
+    admin: [['people', '계정 관리'], ['todo', '영상 현황'], ['adopted', '채택 모음'], ['pay', '정산']],
+    director: [['todo', '영상', todoN], ['adopted', '채택 모음'], ['pay', '정산'], ['me', '내 정보']],
+    student: [['todo', '내 작업', S.videos.filter(v => ['assigned','revising'].includes(v.assignments[0]?.state)).length], ['adopted', '채택된 영상'], ['me', '내 정보']]
+  }[role];
+  if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   app.innerHTML = `
   <header><div class="wrap">
     <div class="top"><h1>영상 배정·채택</h1>
-      <span class="who">${esc(S.me.name)} · ${dir ? '원장' : '수강생'}</span>
+      <span class="who">${esc(S.me.name)} · ${ROLE[role]}</span>
       <button class="btn line small" id="out">로그아웃</button></div>
     <nav>${tabs.map(([k, l, n]) => `<button data-tab="${k}" aria-current="${tab === k}">${l}${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')}</nav>
   </div></header>
   <main class="wrap" id="view"></main>`;
   const view = document.getElementById('view');
-  view.innerHTML = dir
-    ? {todo: dVideos, adopted: adoptedList, pay: dPay, people: dPeople}[tab]()
-    : {todo: sWork, adopted: adoptedList, me: sMe}[tab]();
+  view.innerHTML = role === 'student'
+    ? {todo: sWork, adopted: adoptedList, me: sMe}[tab]()
+    : {todo: dVideos, adopted: adoptedList, pay: dPay, people: aPeople, me: myInfo}[tab]();
 }
 
 function renderLogin() {
   rpc('coach_needs_setup').then(need => {
     app.innerHTML = `<div class="login">
-      <h1>${need ? '원장님 계정 만들기' : '영상 배정·채택'}</h1>
-      <p class="lead">${need ? '처음 한 번만 해요. 원장님 이름과 숫자 비밀번호를 정해 주세요.' : '이름과 숫자 비밀번호로 들어와요.'}</p>
+      <h1>${need ? '관리자 계정 만들기' : '영상 배정·채택'}</h1>
+      <p class="lead">${need ? '세란코치님이 처음 한 번만 해요. 관리자 이름과 숫자 비밀번호를 정하면, 원장님·수강생 계정은 들어가서 만들 수 있어요.' : '이름과 숫자 비밀번호로 들어와요.'}</p>
       <form id="login" data-setup="${need ? 1 : ''}">
         <label for="ln">이름</label><input id="ln" autocomplete="username" required>
         <label for="lp">비밀번호 (숫자 4~8자리)</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" required>
@@ -220,7 +233,11 @@ function renderLogin() {
 
 function dVideos() {
   const v = S.videos;
+  if (!isDir()) return `<h2>영상 현황</h2>
+  <p class="lead">원장님이 올린 영상과 진행 상황이에요. 선택·수정요청·채택은 원장님 계정에서 해요.</p>
+  ${v.length ? v.map(dVideoCard).join('') : '<p class="empty">아직 올린 영상이 없어요.</p>'}`;
   return `<h2>원본 영상</h2>
+  ${S.price ? '' : '<p class="card warnbox"><strong>영상 1개 단가가 0원이에요.</strong> 채택하는 순간의 단가로 금액이 정해지니, 먼저 정산 탭에서 단가를 정해 주세요.</p>'}
   <p class="lead">올리면 수강생 2명에게 자동으로 공평하게 배정돼요.</p>
   <form class="card" id="addVideo">
     <div class="row"><div class="grow"><label for="vt">영상 제목</label><input id="vt" placeholder="예: 12월 15일 원장님 인터뷰" required></div></div>
@@ -238,7 +255,7 @@ function dVideoCard(v) {
     <div class="row"><p class="vt grow">${esc(v.title)}</p><span class="tag ${st.c}">${esc(st.t)}</span></div>
     <p class="meta">${day(v.created_at)} 등록 · ${link(v.raw_url, '원본 보기')}${v.memo ? ' · ' + esc(v.memo) : ''}</p>
     <div class="slots">${v.assignments.map(a => dSlot(a, done)).join('')}</div>
-    ${v.assignments.some(a => a.state === 'adopted') ? '' : `<details id="d-${esc(v.id)}"><summary>영상 삭제</summary><p><button class="btn line small" data-del="${esc(v.id)}">이 영상과 배정 지우기</button></p></details>`}
+    ${!isDir() || v.assignments.some(a => a.state === 'adopted') ? '' : `<details id="d-${esc(v.id)}"><summary>영상 삭제</summary><p><button class="btn line small" data-del="${esc(v.id)}">이 영상과 배정 지우기</button></p></details>`}
   </div>`;
 }
 
@@ -246,8 +263,8 @@ function dSlot(a, done) {
   const last = latest(a);
   const cls = ['selected','revising','adopted'].includes(a.state) ? 'pick' : a.state === 'not_selected' ? 'dim' : '';
   let actions = '';
-  if (!done && a.state === 'submitted') actions = `<button class="btn key small" data-select="${esc(a.id)}">이 영상 선택</button>`;
-  if (a.state === 'selected') actions = `
+  if (!isDir()) {} else if (!done && a.state === 'submitted') actions = `<button class="btn key small" data-select="${esc(a.id)}">이 영상 선택</button>`;
+  if (isDir() && a.state === 'selected') actions = `
     <div class="row"><button class="btn key small" data-adopt="${esc(a.id)}">채택하기</button>
     ${a.revisions < 2 ? `<span class="meta">수정요청 ${2 - a.revisions}번 남음</span>` : '<span class="meta">수정요청을 다 썼어요</span>'}</div>
     ${a.revisions < 2 ? `<form data-revise="${esc(a.id)}"><label for="m-${esc(a.id)}">수정요청 내용</label><textarea id="m-${esc(a.id)}" name="m" required placeholder="예: 3초 지점 자막 오타, 마지막 컷 빼 주세요"></textarea><p><button class="btn line small">수정요청 보내기</button></p></form>` : ''}`;
@@ -276,7 +293,7 @@ function adoptedRows() {
 
 function adoptedList() {
   const rows = adoptedRows();
-  const dir = S.me.role === 'director';
+  const dir = isStaff();
   return `<h2>${dir ? '채택 모음' : '채택된 내 영상'}</h2>
   <p class="lead">${dir ? '채택한 최종본만 모았어요.' : '원장님이 채택한 영상이에요.'} 모두 ${rows.length}개.</p>
   ${rows.length ? `<table class="stack"><thead><tr><th>영상</th>${dir ? '<th>수강생</th>' : ''}<th>최종본</th><th>채택일</th><th class="n">금액</th><th>입금</th></tr></thead><tbody>
@@ -289,7 +306,8 @@ function dPay() {
   const unpaid = s.reduce((t, x) => t + Number(x.unpaid_amount), 0);
   const adopted = s.reduce((t, x) => t + Number(x.adopted), 0);
   return `<h2>정산</h2>
-  <p class="lead">채택한 만큼 구매한 것으로 계산해요. 입금하신 뒤 '입금 완료'를 눌러 주세요.</p>
+  ${S.price ? '' : '<p class="card warnbox"><strong>영상 1개 단가가 0원이에요.</strong> 아래에서 단가를 먼저 정해 주세요.</p>'}
+  <p class="lead">채택한 만큼 구매한 것으로 계산해요. ${isDir() ? "입금하신 뒤 '입금 완료'를 눌러 주세요." : '입금 완료 표시는 원장님이 해요.'}</p>
   <div class="stats">
     <div class="stat hi"><div class="meta">입금할 금액</div><div class="big">${won(unpaid)}</div></div>
     <div class="stat"><div class="meta">채택한 영상</div><div class="big">${adopted}개</div></div>
@@ -299,23 +317,51 @@ function dPay() {
   <p class="meta" style="width:100%;margin:4px 0 0">단가를 바꿔도 이미 채택한 영상 금액은 그대로예요.</p></form>
   <table class="stack"><thead><tr><th>수강생</th><th class="n">채택</th><th class="n">입금할 금액</th><th class="n">입금한 금액</th><th></th></tr></thead><tbody>
   ${s.map(x => `<tr><td>${esc(x.name)}${x.active ? '' : ' <span class="tag off">쉬는 중</span>'}</td><td class="n">${x.adopted}개</td><td class="n"><strong>${won(x.unpaid_amount)}</strong>${x.unpaid ? ` (${x.unpaid}개)` : ''}</td><td class="n">${won(x.paid_amount)}</td>
-  <td>${x.unpaid ? `<button class="btn key small" data-paid="${esc(x.id)}" data-name="${esc(x.name)}" data-amt="${Number(x.unpaid_amount)}">입금 완료</button>` : ''}</td></tr>`).join('')}
+  <td>${Number(x.unpaid_amount) > 0 && isDir() ? `<button class="btn key small" data-paid="${esc(x.id)}" data-name="${esc(x.name)}" data-amt="${Number(x.unpaid_amount)}">입금 완료</button>` : ''}</td></tr>`).join('')}
   </tbody></table>`;
 }
 
-function dPeople() {
-  return `<h2>수강생</h2>
-  <p class="lead">수강생 이름과 숫자 비밀번호를 정해서 알려 주세요. 수강생은 들어와서 비밀번호를 바꿀 수 있어요.</p>
-  <form class="card" id="addStu"><div class="row">
-    <div class="grow"><label for="sn">이름</label><input id="sn" required></div>
-    <div class="grow"><label for="sp">비밀번호 (숫자 4~8자리)</label><input id="sp" inputmode="numeric" required></div></div>
-    <p><button class="btn key">수강생 추가</button></p></form>
-  ${S.students.length ? `<table class="stack"><thead><tr><th>이름</th><th class="n">배정</th><th class="n">채택</th><th>상태</th><th></th></tr></thead><tbody>
-  ${S.students.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.assigned}개</td><td class="n">${x.adopted}개</td>
-  <td>${x.active ? '<span class="tag ok">활동 중</span>' : '<span class="tag off">쉬는 중</span>'}</td>
-  <td class="row"><button class="btn line small" data-active="${esc(x.id)}" data-v="${x.active ? '' : 1}">${x.active ? '배정 멈추기' : '다시 배정'}</button>
-  <button class="btn line small" data-pin="${esc(x.id)}" data-name="${esc(x.name)}">비밀번호 바꾸기</button></td></tr>`).join('')}
-  </tbody></table>` : '<p class="empty">아직 수강생이 없어요. 2명 이상 있어야 영상을 배정할 수 있어요.</p>'}`;
+function aPeople() {
+  const m = S.members || [];
+  const dirs = m.filter(x => x.role === 'director' && x.active).length;
+  const studs = m.filter(x => x.role === 'student' && x.active).length;
+  const stat = Object.fromEntries((S.students || []).map(x => [x.id, x]));
+  const warn = !dirs ? '원장님 계정을 먼저 만들어 주세요.' : studs < 2 ? `활동 중인 수강생이 ${studs}명이에요. 2명 이상 있어야 영상이 배정돼요.` : '';
+  return `<h2>계정 관리</h2>
+  <p class="lead">원장님과 수강생 계정을 만들고, 이름과 비밀번호를 정해서 알려 주세요. 각자 들어와서 비밀번호를 바꿀 수 있어요.</p>
+  ${warn ? `<p class="card warnbox"><strong>${warn}</strong></p>` : ''}
+  <form class="card" id="addMember">
+    <fieldset><legend>역할</legend>
+      <div class="row">
+        <label class="pick"><input type="radio" name="role" value="student" checked> 수강생</label>
+        <label class="pick"><input type="radio" name="role" value="director"> 원장님</label>
+      </div></fieldset>
+    <div class="row">
+      <div class="grow"><label for="mn">이름 (로그인할 때 쓰는 이름)</label><input id="mn" required></div>
+      <div class="grow"><label for="mp">비밀번호 (숫자 4~8자리)</label><input id="mp" inputmode="numeric" required></div></div>
+    <p><button class="btn key">계정 만들기</button></p></form>
+  <table class="stack"><thead><tr><th>이름</th><th>역할</th><th class="n">배정</th><th class="n">채택</th><th>상태</th><th></th></tr></thead><tbody>
+  ${m.map(x => {
+    const st = stat[x.id];
+    const me = x.id === S.me.id;
+    return `<tr><td>${esc(x.name)}${me ? ' (나)' : ''}</td><td>${ROLE[x.role]}</td>
+    <td class="n">${st ? st.assigned + '개' : ''}</td><td class="n">${st ? st.adopted + '개' : ''}</td>
+    <td>${x.locked ? '<span class="tag go">잠김</span>' : x.active ? '<span class="tag ok">사용 중</span>' : '<span class="tag off">멈춤</span>'}</td>
+    <td class="row">
+      <button class="btn line small" data-pin="${esc(x.id)}" data-name="${esc(x.name)}">${x.locked ? '비밀번호 새로 정하기 (잠금 풀기)' : '비밀번호 바꾸기'}</button>
+      ${me ? '' : `<button class="btn line small" data-rename="${esc(x.id)}" data-name="${esc(x.name)}">이름 바꾸기</button>
+      <button class="btn line small" data-active="${esc(x.id)}" data-v="${x.active ? '' : 1}" data-name="${esc(x.name)}">${x.active ? '멈추기' : '다시 사용'}</button>`}
+    </td></tr>`;
+  }).join('')}
+  </tbody></table>
+  <p class="meta">'멈추기'를 하면 그 계정은 로그인할 수 없고, 수강생이면 새 영상을 배정받지 않아요. 지난 기록과 정산 내역은 그대로 남아요.</p>`;
+}
+
+function myInfo() {
+  return `<h2>내 정보</h2>
+  <p class="lead">${esc(S.me.name)} · ${ROLE[S.me.role]}</p>
+  <form class="card" id="myPin"><label for="np">새 비밀번호 (숫자 4~8자리)</label><input id="np" type="password" inputmode="numeric" required>
+  <p><button class="btn line">비밀번호 바꾸기</button></p></form>`;
 }
 
 function sWork() {
@@ -375,12 +421,17 @@ app.addEventListener('click', async e => {
   if (b.id === 'out') return logout();
   if (d.tab) { tab = d.tab; render(); window.scrollTo(0, 0); return; }
   if (d.select && confirm('이 수강생 영상을 선택할까요? 다른 수강생 영상은 선택 안 됨으로 바뀌어요.')) act('coach_select', {p_assignment: d.select}, '선택했어요');
-  if (d.adopt && confirm('이 영상을 채택할까요? 채택하면 정산에 들어가요.')) act('coach_adopt', {p_assignment: d.adopt}, '채택했어요');
+  if (d.adopt && confirm(`이 영상을 채택할까요? ${won(S.price)}으로 정산에 들어가요.${S.price ? '' : '\n단가가 0원이에요. 먼저 정산 탭에서 단가를 정하는 게 좋아요.'}`)) act('coach_adopt', {p_assignment: d.adopt}, '채택했어요');
   if (d.del && confirm('이 영상과 배정을 지울까요? 되돌릴 수 없어요.')) act('coach_delete_video', {p_video: d.del}, '지웠어요');
-  if (d.paid && confirm(`${d.name}님께 ${won(d.amt)} 입금하셨나요? 입금 완료로 표시해요.`)) act('coach_mark_paid', {p_student: d.paid}, '입금 완료로 표시했어요');
-  if (d.active !== undefined) act('coach_set_active', {p_member: d.active, p_active: !!d.v}, d.v ? '다시 배정받아요' : '새 배정을 멈췄어요');
+  if (d.paid && confirm(`${nim(d.name)}께 ${won(d.amt)} 입금하셨나요? 입금 완료로 표시해요.`)) act('coach_mark_paid', {p_student: d.paid}, '입금 완료로 표시했어요');
+  if (d.active !== undefined && (d.v || confirm(`${nim(d.name)} 계정을 멈출까요? 로그인할 수 없게 되고, 새 영상도 배정받지 않아요.`)))
+    act('coach_set_active', {p_member: d.active, p_active: !!d.v}, d.v ? '다시 사용할 수 있어요' : '계정을 멈췄어요');
+  if (d.rename) {
+    const n = prompt(`${nim(d.name)}의 새 이름 (로그인 이름도 바뀌어요)`, d.name);
+    if (n && n.trim() !== d.name) act('coach_rename', {p_member: d.rename, p_name: n.trim()}, '이름을 바꿨어요');
+  }
   if (d.pin) {
-    const p = prompt(`${d.name}님의 새 비밀번호 (숫자 4~8자리)`);
+    const p = prompt(`${nim(d.name)}의 새 비밀번호 (숫자 4~8자리)`);
     if (p) act('coach_set_pin', {p_member: d.pin, p_pin: p.trim()}, '비밀번호를 바꿨어요');
   }
 });
@@ -394,7 +445,8 @@ app.addEventListener('submit', async e => {
     try {
       const r = await rpc(f.dataset.setup ? 'coach_setup' : 'coach_login', {p_name: val('ln'), p_pin: val('lp')});
       if (r.error) throw new Error(r.error);
-      sess = r; tab = 'todo';
+      document.querySelector('.toast')?.remove();
+      sess = r; tab = '';
       try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
       busy = false; await load();
     } catch (err) { toast(err.message, true); }
@@ -405,13 +457,16 @@ app.addEventListener('submit', async e => {
     if (busy) return; busy = true;
     try {
       const r = await rpc('coach_add_video', {p_token: sess.token, p_title: val('vt'), p_url: val('vu'), p_memo: val('vm')});
-      toast(`${r.students.join(', ')}님에게 배정했어요`);
+      toast(`${r.students.map(nim).join(', ')}에게 배정했어요`);
       f.reset(); busy = false; await load();
     } catch (err) { toast(err.message, true); }
     finally { busy = false; }
     return;
   }
-  if (f.id === 'addStu') return act('coach_add_student', {p_name: val('sn'), p_pin: val('sp')}, '수강생을 추가했어요', f);
+  if (f.id === 'addMember') {
+    const role = f.role.value;
+    return act('coach_add_member', {p_name: val('mn'), p_pin: val('mp'), p_role: role}, `${role === 'director' ? '원장님' : '수강생'} 계정을 만들었어요`, f);
+  }
   if (f.id === 'price') return act('coach_set_price', {p_price: Number(val('pp')) || 0}, '단가를 저장했어요');
   if (f.id === 'myPin') return act('coach_set_pin', {p_member: S.me.id, p_pin: val('np')}, '비밀번호를 바꿨어요', f);
   if (f.dataset.revise) return act('coach_request_revision', {p_assignment: f.dataset.revise, p_message: f.m.value.trim()}, '수정요청을 보냈어요', f);
