@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영상 배정·채택</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#111417);--ink:light-dark(#121518,#eef1f4);--sub:light-dark(#5d6670,#9aa4ae);
+  --line:light-dark(#e4e7eb,#2a3037);--card:light-dark(#f6f7f9,#191d22);
+  --key:light-dark(#ffd84a,#ffd84a);--keyink:#121518;--ok:light-dark(#0b7a43,#4ed38f);--warn:light-dark(#b4421f,#ff8a65)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
+header{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap}
+.top h1{font-size:19px;margin:0;font-weight:800;flex:1}
+.who{color:var(--sub);font-size:14px}
+nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:8px}
+nav button{background:none;border:0;padding:10px 14px;border-radius:10px;font:inherit;font-weight:600;color:var(--sub);cursor:pointer;white-space:nowrap;min-height:44px}
+nav button[aria-current=true]{background:var(--ink);color:var(--bg)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--key);color:var(--keyink);font-size:12px;font-weight:800;margin-left:4px;text-align:center}
+main.wrap{padding-top:32px;padding-bottom:80px}
+h2{font-size:28px;line-height:1.1;margin:0 0 6px;font-weight:800}
+.lead{color:var(--sub);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--key);outline-offset:1px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:0 18px;min-height:44px;cursor:pointer;background:var(--ink);color:var(--bg)}
+.btn.key{background:var(--key);color:var(--keyink)}
+.btn.line{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+.vt{font-size:18px;font-weight:800;margin:0}
+.meta{color:var(--sub);font-size:14px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:20px;border:1px solid var(--line);white-space:nowrap}
+.tag.go{background:var(--key);color:var(--keyink);border-color:transparent}
+.tag.ok{color:var(--ok);border-color:currentColor}
+.tag.off{color:var(--sub)}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:14px}
+.slot{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.slot.pick{border:2px solid var(--key)}
+.slot.dim{opacity:.55}
+.hist{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+.hist li{padding:6px 0;border-top:1px dashed var(--line)}
+.req{color:var(--warn)}
+.big{font-size:36px;font-weight:800;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--card);border-radius:14px;padding:16px}
+.stat.hi{background:var(--key);color:var(--keyink)}
+.stat .meta{color:inherit;opacity:.75}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--sub);font-weight:600}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--sub);text-align:center;padding:40px 10px}
+.login{max-width:400px;margin:8vh auto;padding:0 16px}
+.login h1{font-size:34px;line-height:1.1;margin:0 0 8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:90vw;z-index:20}
+.toast.err{background:var(--warn);color:#fff}
+details summary{cursor:pointer;color:var(--sub);font-size:14px;margin-top:8px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--sub)}.stack td:empty{display:none}h2{font-size:24px}}
+@media(prefers-reduced-motion:no-preference){.toast{animation:up .2s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,8px)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="app"><p class="empty">불러오는 중…</p></div>
+<script>
+{
+const SB_URL = 'https://ivyduhzenwlmxlymwqds.supabase.co';
+const SB_KEY = 'sb_publishable_q_a5bwOCIxwxD0ltLnvepQ_pKw09Mbu';
+const KEY = 'coach-video-session';
+const app = document.getElementById('app');
+
+let sess = null, S = null, tab = 'todo', busy = false;
+try { sess = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
+const day = t => t ? new Date(t).toLocaleDateString('ko-KR', {month:'numeric', day:'numeric'}) : '';
+const link = (u, t) => /^https:\/\//i.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t || '링크 열기')}</a>` : '';
+
+async function rpc(fn, args = {}) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: {'apikey': SB_KEY, 'Content-Type': 'application/json'},
+    body: JSON.stringify(args)
+  });
+  const txt = await r.text();
+  const data = txt ? JSON.parse(txt) : null;
+  if (!r.ok) {
+    const msg = data?.message || '잠시 후 다시 해 주세요';
+    if (data?.code === '28000') { logout(true); }
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function toast(msg, err) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  document.body.append(t);
+  setTimeout(() => t.remove(), err ? 4500 : 2500);
+}
+
+async function act(fn, args, okMsg, form) {
+  if (busy) return false;
+  busy = true;
+  try {
+    await rpc(fn, {p_token: sess.token, ...args});
+    if (okMsg) toast(okMsg);
+    form?.reset();
+    await load();
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+  finally { busy = false; }
+}
+
+function logout(expired) {
+  if (sess && !expired) rpc('coach_logout', {p_token: sess.token}).catch(() => {});
+  sess = null; S = null;
+  try { localStorage.removeItem(KEY); } catch {}
+  if (expired) toast('다시 로그인해 주세요', true);
+  render();
+}
+
+async function load() {
+  if (!sess) return render();
+  try {
+    const next = await rpc('coach_state', {p_token: sess.token});
+    // 바뀐 게 없으면 다시 그리지 않는다 (누르려던 버튼이 사라지지 않게)
+    if (S && JSON.stringify(next) === JSON.stringify(S)) return;
+    S = next; render();
+  }
+  catch (e) { if (sess) toast(e.message, true); }
+}
+
+// ───── 상태 해석 ─────
+const latest = a => a.submissions[a.submissions.length - 1];
+function videoStatus(v) {
+  const as = v.assignments;
+  const ad = as.find(a => a.state === 'adopted');
+  if (ad) return {t: `채택 · ${ad.student}`, c: 'ok', todo: false};
+  const sel = as.find(a => a.state === 'selected');
+  if (sel) return {t: sel.revisions ? `수정본 도착 (${sel.revisions}/2) · 검토할 차례` : `${sel.student} 선택 · 검토할 차례`, c: 'go', todo: true};
+  const rev = as.find(a => a.state === 'revising');
+  if (rev) return {t: `${rev.student} 수정 중 (${rev.revisions}/2)`, c: '', todo: false};
+  const n = as.filter(a => a.state === 'submitted').length;
+  if (n === as.length && n) return {t: `${n}명 모두 제출 · 고를 차례`, c: 'go', todo: true};
+  if (n) return {t: `${n}명 제출 · 고를 수 있어요`, c: 'go', todo: true};
+  return {t: '편집 중', c: 'off', todo: false};
+}
+const STU = {
+  assigned: ['편집해서 올려 주세요', 'go'], submitted: ['제출 완료 · 원장님 선택 대기', ''],
+  selected: ['선택됨 · 원장님 검토 중', ''], revising: ['수정요청 도착', 'go'],
+  adopted: ['채택 완료', 'ok'], not_selected: ['이번엔 다른 영상이 선택됐어요', 'off']
+};
+
+// ───── 화면 ─────
+// 다시 그려도 쓰던 글·커서가 남도록: id 가 있는 입력칸 값을 모았다가 되돌린다
+function keepDrafts(draw) {
+  const drafts = {}, focus = document.activeElement?.id;
+  const open = [...app.querySelectorAll('details[id][open]')].map(d => d.id);
+  for (const el of app.querySelectorAll('input[id],textarea[id]')) if (el.value !== el.defaultValue) drafts[el.id] = el.value;
+  const y = window.scrollY;
+  draw();
+  for (const [id, v] of Object.entries(drafts)) { const el = document.getElementById(id); if (el) el.value = v; }
+  for (const id of open) { const d = document.getElementById(id); if (d) d.open = true; }
+  if (focus) document.getElementById(focus)?.focus({preventScroll: true});
+  window.scrollTo(0, y);
+}
+
+function render() {
+  if (!sess) return renderLogin();
+  if (!S) { app.innerHTML = '<p class="empty">불러오는 중…</p>'; return; }
+  keepDrafts(draw);
+}
+
+function draw() {
+  const dir = S.me.role === 'director';
+  const tabs = dir
+    ? [['todo', '영상', S.videos.filter(v => videoStatus(v).todo).length], ['adopted', '채택 모음'], ['pay', '정산'], ['people', '수강생']]
+    : [['todo', '내 작업', S.videos.filter(v => ['assigned','revising'].includes(v.assignments[0]?.state)).length], ['adopted', '채택된 영상'], ['me', '내 정보']];
+  if (!tabs.some(t => t[0] === tab)) tab = 'todo';
+  app.innerHTML = `
+  <header><div class="wrap">
+    <div class="top"><h1>영상 배정·채택</h1>
+      <span class="who">${esc(S.me.name)} · ${dir ? '원장' : '수강생'}</span>
+      <button class="btn line small" id="out">로그아웃</button></div>
+    <nav>${tabs.map(([k, l, n]) => `<button data-tab="${k}" aria-current="${tab === k}">${l}${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')}</nav>
+  </div></header>
+  <main class="wrap" id="view"></main>`;
+  const view = document.getElementById('view');
+  view.innerHTML = dir
+    ? {todo: dVideos, adopted: adoptedList, pay: dPay, people: dPeople}[tab]()
+    : {todo: sWork, adopted: adoptedList, me: sMe}[tab]();
+}
+
+function renderLogin() {
+  rpc('coach_needs_setup').then(need => {
+    app.innerHTML = `<div class="login">
+      <h1>${need ? '원장님 계정 만들기' : '영상 배정·채택'}</h1>
+      <p class="lead">${need ? '처음 한 번만 해요. 원장님 이름과 숫자 비밀번호를 정해 주세요.' : '이름과 숫자 비밀번호로 들어와요.'}</p>
+      <form id="login" data-setup="${need ? 1 : ''}">
+        <label for="ln">이름</label><input id="ln" autocomplete="username" required>
+        <label for="lp">비밀번호 (숫자 4~8자리)</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" required>
+        <p><button class="btn key" style="width:100%">${need ? '만들고 들어가기' : '들어가기'}</button></p>
+      </form></div>`;
+  }).catch(() => { app.innerHTML = '<p class="empty">연결이 안 돼요. 잠시 후 새로고침해 주세요.</p>'; });
+}
+
+function dVideos() {
+  const v = S.videos;
+  return `<h2>원본 영상</h2>
+  <p class="lead">올리면 수강생 2명에게 자동으로 공평하게 배정돼요.</p>
+  <form class="card" id="addVideo">
+    <div class="row"><div class="grow"><label for="vt">영상 제목</label><input id="vt" placeholder="예: 12월 15일 원장님 인터뷰" required></div></div>
+    <label for="vu">구글드라이브 링크</label><input id="vu" type="url" placeholder="https://drive.google.com/…" required>
+    <label for="vm">요청사항 (선택)</label><textarea id="vm" placeholder="예: 60초 안으로, 자막은 크게"></textarea>
+    <p class="row"><button class="btn key">올리고 배정하기</button><span class="meta">드라이브 링크는 '링크가 있는 모든 사용자' 보기 권한으로 열어 두세요.</span></p>
+  </form>
+  ${v.length ? v.map(dVideoCard).join('') : '<p class="empty">아직 올린 영상이 없어요.</p>'}`;
+}
+
+function dVideoCard(v) {
+  const st = videoStatus(v);
+  const done = v.assignments.some(a => ['selected','revising','adopted'].includes(a.state));
+  return `<div class="card">
+    <div class="row"><p class="vt grow">${esc(v.title)}</p><span class="tag ${st.c}">${esc(st.t)}</span></div>
+    <p class="meta">${day(v.created_at)} 등록 · ${link(v.raw_url, '원본 보기')}${v.memo ? ' · ' + esc(v.memo) : ''}</p>
+    <div class="slots">${v.assignments.map(a => dSlot(a, done)).join('')}</div>
+    ${v.assignments.some(a => a.state === 'adopted') ? '' : `<details id="d-${esc(v.id)}"><summary>영상 삭제</summary><p><button class="btn line small" data-del="${esc(v.id)}">이 영상과 배정 지우기</button></p></details>`}
+  </div>`;
+}
+
+function dSlot(a, done) {
+  const last = latest(a);
+  const cls = ['selected','revising','adopted'].includes(a.state) ? 'pick' : a.state === 'not_selected' ? 'dim' : '';
+  let actions = '';
+  if (!done && a.state === 'submitted') actions = `<button class="btn key small" data-select="${esc(a.id)}">이 영상 선택</button>`;
+  if (a.state === 'selected') actions = `
+    <div class="row"><button class="btn key small" data-adopt="${esc(a.id)}">채택하기</button>
+    ${a.revisions < 2 ? `<span class="meta">수정요청 ${2 - a.revisions}번 남음</span>` : '<span class="meta">수정요청을 다 썼어요</span>'}</div>
+    ${a.revisions < 2 ? `<form data-revise="${esc(a.id)}"><label for="m-${esc(a.id)}">수정요청 내용</label><textarea id="m-${esc(a.id)}" name="m" required placeholder="예: 3초 지점 자막 오타, 마지막 컷 빼 주세요"></textarea><p><button class="btn line small">수정요청 보내기</button></p></form>` : ''}`;
+  const stateTxt = {assigned:'편집 중', submitted:'제출함', selected:'선택됨', revising:'수정 중', adopted:'채택', not_selected:'선택 안 됨'}[a.state];
+  return `<div class="slot ${cls}">
+    <div class="row"><strong class="grow">${esc(a.student)}</strong><span class="tag ${a.state === 'adopted' ? 'ok' : ''}">${stateTxt}</span></div>
+    ${last ? `<p class="meta" style="margin:6px 0">${last.round ? `수정본 ${last.round}` : '편집본'} · ${link(last.url, '보기')}${last.note ? ' · ' + esc(last.note) : ''}</p>` : '<p class="meta" style="margin:6px 0">아직 제출 전</p>'}
+    ${actions}
+    ${history(a)}
+  </div>`;
+}
+
+function history(a) {
+  const items = [
+    ...a.submissions.map(s => ({t: s.created_at, h: `${day(s.created_at)} ${s.round ? `수정본 ${s.round}` : '편집본'} ${link(s.url, '보기')}${s.note ? ' — ' + esc(s.note) : ''}`})),
+    ...a.requests.map(r => ({t: r.created_at, h: `<span class="req">${day(r.created_at)} 수정요청 ${r.round}: ${esc(r.message)}</span>`}))
+  ].sort((x, y) => x.t < y.t ? -1 : 1);
+  return items.length > 1 ? `<details id="h-${esc(a.id)}"><summary>지난 기록 ${items.length}개</summary><ul class="hist">${items.map(i => `<li>${i.h}</li>`).join('')}</ul></details>` : '';
+}
+
+function adoptedRows() {
+  const rows = [];
+  for (const v of S.videos) for (const a of v.assignments) if (a.state === 'adopted') rows.push({v, a, last: latest(a)});
+  return rows.sort((x, y) => x.a.adopted_at < y.a.adopted_at ? 1 : -1);
+}
+
+function adoptedList() {
+  const rows = adoptedRows();
+  const dir = S.me.role === 'director';
+  return `<h2>${dir ? '채택 모음' : '채택된 내 영상'}</h2>
+  <p class="lead">${dir ? '채택한 최종본만 모았어요.' : '원장님이 채택한 영상이에요.'} 모두 ${rows.length}개.</p>
+  ${rows.length ? `<table class="stack"><thead><tr><th>영상</th>${dir ? '<th>수강생</th>' : ''}<th>최종본</th><th>채택일</th><th class="n">금액</th><th>입금</th></tr></thead><tbody>
+  ${rows.map(({v, a, last}) => `<tr><td>${esc(v.title)}</td>${dir ? `<td>${esc(a.student)}</td>` : ''}<td>${link(last?.url, '최종본 보기')}</td><td>${day(a.adopted_at)}</td><td class="n">${won(a.price)}</td><td>${a.paid_at ? `<span class="tag ok">완료 ${day(a.paid_at)}</span>` : '<span class="tag">대기</span>'}</td></tr>`).join('')}
+  </tbody></table>` : '<p class="empty">아직 채택된 영상이 없어요.</p>'}`;
+}
+
+function dPay() {
+  const s = S.students;
+  const unpaid = s.reduce((t, x) => t + Number(x.unpaid_amount), 0);
+  const adopted = s.reduce((t, x) => t + Number(x.adopted), 0);
+  return `<h2>정산</h2>
+  <p class="lead">채택한 만큼 구매한 것으로 계산해요. 입금하신 뒤 '입금 완료'를 눌러 주세요.</p>
+  <div class="stats">
+    <div class="stat hi"><div class="meta">입금할 금액</div><div class="big">${won(unpaid)}</div></div>
+    <div class="stat"><div class="meta">채택한 영상</div><div class="big">${adopted}개</div></div>
+    <div class="stat"><div class="meta">영상 1개 단가</div><div class="big">${won(S.price)}</div></div>
+  </div>
+  <form class="card row" id="price"><div class="grow"><label for="pp">영상 1개 단가 (원)</label><input id="pp" type="number" min="0" step="1000" value="${Number(S.price)}"></div><button class="btn line" style="align-self:end">단가 저장</button>
+  <p class="meta" style="width:100%;margin:4px 0 0">단가를 바꿔도 이미 채택한 영상 금액은 그대로예요.</p></form>
+  <table class="stack"><thead><tr><th>수강생</th><th class="n">채택</th><th class="n">입금할 금액</th><th class="n">입금한 금액</th><th></th></tr></thead><tbody>
+  ${s.map(x => `<tr><td>${esc(x.name)}${x.active ? '' : ' <span class="tag off">쉬는 중</span>'}</td><td class="n">${x.adopted}개</td><td class="n"><strong>${won(x.unpaid_amount)}</strong>${x.unpaid ? ` (${x.unpaid}개)` : ''}</td><td class="n">${won(x.paid_amount)}</td>
+  <td>${x.unpaid ? `<button class="btn key small" data-paid="${esc(x.id)}" data-name="${esc(x.name)}" data-amt="${Number(x.unpaid_amount)}">입금 완료</button>` : ''}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+function dPeople() {
+  return `<h2>수강생</h2>
+  <p class="lead">수강생 이름과 숫자 비밀번호를 정해서 알려 주세요. 수강생은 들어와서 비밀번호를 바꿀 수 있어요.</p>
+  <form class="card" id="addStu"><div class="row">
+    <div class="grow"><label for="sn">이름</label><input id="sn" required></div>
+    <div class="grow"><label for="sp">비밀번호 (숫자 4~8자리)</label><input id="sp" inputmode="numeric" required></div></div>
+    <p><button class="btn key">수강생 추가</button></p></form>
+  ${S.students.length ? `<table class="stack"><thead><tr><th>이름</th><th class="n">배정</th><th class="n">채택</th><th>상태</th><th></th></tr></thead><tbody>
+  ${S.students.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.assigned}개</td><td class="n">${x.adopted}개</td>
+  <td>${x.active ? '<span class="tag ok">활동 중</span>' : '<span class="tag off">쉬는 중</span>'}</td>
+  <td class="row"><button class="btn line small" data-active="${esc(x.id)}" data-v="${x.active ? '' : 1}">${x.active ? '배정 멈추기' : '다시 배정'}</button>
+  <button class="btn line small" data-pin="${esc(x.id)}" data-name="${esc(x.name)}">비밀번호 바꾸기</button></td></tr>`).join('')}
+  </tbody></table>` : '<p class="empty">아직 수강생이 없어요. 2명 이상 있어야 영상을 배정할 수 있어요.</p>'}`;
+}
+
+function sWork() {
+  const all = S.videos.map(v => ({v, a: v.assignments[0]})).filter(x => x.a);
+  const order = {revising: 0, assigned: 1, selected: 2, submitted: 3, adopted: 4, not_selected: 5};
+  all.sort((x, y) => order[x.a.state] - order[y.a.state]);
+  const mine = all.filter(x => x.a.state !== 'not_selected');
+  const off = all.length - mine.length;
+  return `<h2>내 작업</h2>
+  <p class="lead">원본을 편집해서 구글드라이브 링크로 올려 주세요.</p>
+  ${mine.length ? '' : `<p class="empty">${all.length ? '지금 할 작업이 없어요.' : '아직 배정된 영상이 없어요.'}</p>`}
+  ${mine.map(sCard).join('')}
+  ${off ? `<details id="off" class="card"><summary>이번엔 다른 영상이 선택된 작업 ${off}개</summary>${all.filter(x => x.a.state === 'not_selected').map(({v}) => `<p class="meta">${day(v.created_at)} · ${esc(v.title)}</p>`).join('')}</details>` : ''}`;
+}
+
+function sCard({v, a}) {
+  {
+    const [t, c] = STU[a.state];
+    const canSubmit = ['assigned', 'submitted', 'revising'].includes(a.state);
+    const lastReq = a.requests[a.requests.length - 1];
+    const last = latest(a);
+    return `<div class="card">
+      <div class="row"><p class="vt grow">${esc(v.title)}</p><span class="tag ${c}">${t}</span></div>
+      <p class="meta">${day(v.created_at)} 배정 · ${link(v.raw_url, '원본 받기')}</p>
+      ${v.memo ? `<p><strong>요청사항</strong> ${esc(v.memo)}</p>` : ''}
+      ${a.state === 'revising' && lastReq ? `<p class="req"><strong>수정요청 ${lastReq.round}/2</strong> ${esc(lastReq.message)}</p>` : ''}
+      ${last ? `<p class="meta">내가 올린 최신본: ${link(last.url, last.round ? `수정본 ${last.round}` : '편집본')}${last.note ? ' · ' + esc(last.note) : ''}</p>` : ''}
+      ${canSubmit ? `<form data-submit="${esc(a.id)}">
+        <label for="u-${esc(a.id)}">${a.state === 'revising' ? '수정본' : '편집본'} 구글드라이브 링크${a.state === 'submitted' ? ' (다시 올리면 마지막 것으로 바뀌어요)' : ''}</label>
+        <input id="u-${esc(a.id)}" name="u" type="url" placeholder="https://drive.google.com/…" required>
+        <label for="n-${esc(a.id)}">한마디 (선택)</label><input id="n-${esc(a.id)}" name="n" placeholder="예: 자막 수정했어요">
+        <p><button class="btn key">${a.state === 'revising' ? '수정본 올리기' : a.state === 'submitted' ? '다시 올리기' : '편집본 올리기'}</button></p></form>` : ''}
+      ${history(a)}
+    </div>`;
+  }
+}
+
+function sMe() {
+  const rows = adoptedRows();
+  const unpaid = rows.filter(r => !r.a.paid_at).reduce((t, r) => t + Number(r.a.price), 0);
+  const paid = rows.filter(r => r.a.paid_at).reduce((t, r) => t + Number(r.a.price), 0);
+  return `<h2>내 정보</h2>
+  <div class="stats">
+    <div class="stat hi"><div class="meta">받을 금액</div><div class="big">${won(unpaid)}</div></div>
+    <div class="stat"><div class="meta">채택된 영상</div><div class="big">${rows.length}개</div></div>
+    <div class="stat"><div class="meta">받은 금액</div><div class="big">${won(paid)}</div></div>
+  </div>
+  <form class="card" id="myPin"><label for="np">새 비밀번호 (숫자 4~8자리)</label><input id="np" type="password" inputmode="numeric" required>
+  <p><button class="btn line">비밀번호 바꾸기</button></p></form>`;
+}
+
+// ───── 이벤트 ─────
+app.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (b.id === 'out') return logout();
+  if (d.tab) { tab = d.tab; render(); window.scrollTo(0, 0); return; }
+  if (d.select && confirm('이 수강생 영상을 선택할까요? 다른 수강생 영상은 선택 안 됨으로 바뀌어요.')) act('coach_select', {p_assignment: d.select}, '선택했어요');
+  if (d.adopt && confirm('이 영상을 채택할까요? 채택하면 정산에 들어가요.')) act('coach_adopt', {p_assignment: d.adopt}, '채택했어요');
+  if (d.del && confirm('이 영상과 배정을 지울까요? 되돌릴 수 없어요.')) act('coach_delete_video', {p_video: d.del}, '지웠어요');
+  if (d.paid && confirm(`${d.name}님께 ${won(d.amt)} 입금하셨나요? 입금 완료로 표시해요.`)) act('coach_mark_paid', {p_student: d.paid}, '입금 완료로 표시했어요');
+  if (d.active !== undefined) act('coach_set_active', {p_member: d.active, p_active: !!d.v}, d.v ? '다시 배정받아요' : '새 배정을 멈췄어요');
+  if (d.pin) {
+    const p = prompt(`${d.name}님의 새 비밀번호 (숫자 4~8자리)`);
+    if (p) act('coach_set_pin', {p_member: d.pin, p_pin: p.trim()}, '비밀번호를 바꿨어요');
+  }
+});
+
+app.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  const val = id => document.getElementById(id).value.trim();
+  if (f.id === 'login') {
+    if (busy) return; busy = true;
+    try {
+      const r = await rpc(f.dataset.setup ? 'coach_setup' : 'coach_login', {p_name: val('ln'), p_pin: val('lp')});
+      if (r.error) throw new Error(r.error);
+      sess = r; tab = 'todo';
+      try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
+      busy = false; await load();
+    } catch (err) { toast(err.message, true); }
+    finally { busy = false; }
+    return;
+  }
+  if (f.id === 'addVideo') {
+    if (busy) return; busy = true;
+    try {
+      const r = await rpc('coach_add_video', {p_token: sess.token, p_title: val('vt'), p_url: val('vu'), p_memo: val('vm')});
+      toast(`${r.students.join(', ')}님에게 배정했어요`);
+      f.reset(); busy = false; await load();
+    } catch (err) { toast(err.message, true); }
+    finally { busy = false; }
+    return;
+  }
+  if (f.id === 'addStu') return act('coach_add_student', {p_name: val('sn'), p_pin: val('sp')}, '수강생을 추가했어요', f);
+  if (f.id === 'price') return act('coach_set_price', {p_price: Number(val('pp')) || 0}, '단가를 저장했어요');
+  if (f.id === 'myPin') return act('coach_set_pin', {p_member: S.me.id, p_pin: val('np')}, '비밀번호를 바꿨어요', f);
+  if (f.dataset.revise) return act('coach_request_revision', {p_assignment: f.dataset.revise, p_message: f.m.value.trim()}, '수정요청을 보냈어요', f);
+  if (f.dataset.submit) return act('coach_submit', {p_assignment: f.dataset.submit, p_url: f.u.value.trim(), p_note: f.n.value.trim()}, '올렸어요', f);
+});
+
+// 30초마다 새로고침 (쓰던 글은 keepDrafts 가 지켜 줌)
+setInterval(() => {
+  if (sess && !busy) load();
+}, 30000);
+window.addEventListener('focus', () => { if (sess && !busy) load(); });
+
+load();
+}
+</script>
+</body>
+</html>
