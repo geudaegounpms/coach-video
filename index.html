@@ -351,6 +351,13 @@ function aPeople() {
       <div class="grow"><label for="mn">이름 (로그인할 때 쓰는 이름)</label><input id="mn" required></div>
       <div class="grow"><label for="mp">비밀번호 (숫자 4~8자리)</label><input id="mp" inputmode="numeric" required></div></div>
     <p><button class="btn key">계정 만들기</button></p></form>
+  <details class="card" id="bulkBox"><summary><strong>수강생 여러 명 한 번에 만들기</strong></summary>
+  <form id="addMany">
+    <label for="bn">수강생 이름 (한 줄에 한 명, 쉼표로 이어 써도 돼요)</label>
+    <textarea id="bn" required placeholder="김수강&#10;박수강"></textarea>
+    <label for="bp">모두 같은 처음 비밀번호 (숫자 4~8자리)</label><input id="bp" inputmode="numeric" required>
+    <p><button class="btn key">한 번에 만들기</button> <span class="meta">이미 있는 이름은 건너뛰어요. 각자 들어와서 내 정보에서 비밀번호를 바꾸라고 알려 주세요.</span></p>
+  </form></details>
   <table class="stack"><thead><tr><th>이름</th><th>역할</th><th class="n">배정</th><th class="n">채택</th><th>상태</th><th></th></tr></thead><tbody>
   ${m.map(x => {
     const st = stat[x.id];
@@ -486,6 +493,23 @@ app.addEventListener('submit', async e => {
   if (f.id === 'addMember') {
     const role = f.role.value;
     return act('coach_add_member', {p_name: val('mn'), p_pin: val('mp'), p_role: role}, `${role === 'director' ? '원장님' : '수강생'} 계정을 만들었어요`, f);
+  }
+  if (f.id === 'addMany') {
+    if (busy) return; busy = true;
+    const have = new Set((S.members || []).map(x => x.name));
+    const names = [...new Set(val('bn').split(/[\n,]+/).map(x => x.trim()).filter(Boolean))];
+    const made = [], skip = [], fail = [];
+    try {
+      for (const n of names) {
+        if (have.has(n)) { skip.push(n); continue; }
+        try { await rpc('coach_add_member', {p_token: sess.token, p_name: n, p_pin: val('bp'), p_role: 'student'}); made.push(n); }
+        catch (err) { fail.push(`${n}(${err.message})`); }
+      }
+      toast([made.length && `${made.length}명 만들었어요: ${made.join(', ')}`, skip.length && `이미 있어 건너뜀: ${skip.join(', ')}`, fail.length && `안 됨: ${fail.join(', ')}`].filter(Boolean).join(' / ') || '만들 이름이 없어요', fail.length > 0);
+      if (!fail.length) f.reset();
+    } finally { busy = false; }
+    await load();
+    return;
   }
   if (f.id === 'price') return act('coach_set_price', {p_price: Number(val('pp')) || 0}, '단가를 저장했어요');
   if (f.id === 'myPin') return act('coach_set_pin', {p_member: S.me.id, p_pin: val('np')}, '비밀번호를 바꿨어요', f);
